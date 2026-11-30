@@ -235,7 +235,7 @@ export function decodeImage(img, hint, opts) {
     if (head.len > MAX_PAYLOAD) return { error: 'bad length', geo };
     const total = HEADER_BYTES + head.len + 2;
     const out = readFrame(img, geo, head, total);
-    return out.error === 'checksum mismatch' ? refinePitch(img, geo, head, total) || out : out;
+    return out.error === 'checksum mismatch' ? refinePitch(img, geo) || out : out;
   };
   let accepted = null;
   const geo = locate(img, hint, {
@@ -262,13 +262,16 @@ function readFrame(img, geo, head, total) {
 // The squares drift when the cell spacing isn't a whole number of pixels. Try spacings
 // within 2% of the found spacing and keep the middle of the range that reads
 // cleanly, so the next frame (and longer ones) have the most margin either side.
-function refinePitch(img, geo, head, total) {
+// Each spacing reads its own header: the one first found may have misread the sequence
+// or the length.
+function refinePitch(img, geo) {
   const ok = [];
   const base = geo.pitch ?? geo.cell;
   for (let p = base * 0.98; p <= base * 1.02; p += base / 1000) {
     const g = { ox: geo.ox, oy: geo.oy, cell: geo.cell, pitch: p };
-    if (!headerAt(img, g)) continue;
-    const out = readFrame(img, g, head, total);
+    const head = headerAt(img, g);
+    if (!head || head.len > MAX_PAYLOAD) continue;
+    const out = readFrame(img, g, head, HEADER_BYTES + head.len + 2);
     if (!out.error) ok.push(out);
   }
   return ok.length ? ok[Math.floor(ok.length / 2)] : null;

@@ -7,8 +7,8 @@ import path from 'node:path';
 import { remoteT3 } from '../src/envs.js';
 
 // Run the command mintRemote sends over SSH in a made-up home, with no t3 on PATH.
-function runRemote(home) {
-  return spawnSync('sh', ['-c', remoteT3('--version')], { encoding: 'utf8', env: { HOME: home, PATH: '/usr/bin:/bin' } });
+function runRemote(home, args = ['--version']) {
+  return spawnSync('sh', ['-c', remoteT3(args)], { encoding: 'utf8', env: { HOME: home, PATH: '/usr/bin:/bin' } });
 }
 
 function fakeT3(home, rel, says) {
@@ -39,6 +39,18 @@ test('says so when the machine has no t3 at all', { skip }, () => {
     const r = runRemote(home);
     assert.equal(r.status, 127);
     assert.match(r.stderr, /t3 not found on this machine/);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('a label reaches the remote t3 as one argument, never as shell text', { skip }, () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 't3wow-env-'));
+  try {
+    fakeT3(home, '.t3/bin/t3', 'desktop');
+    const label = `WoW bridge (Bob's "Mac" $(touch pwned) \`id\`)`;
+    assert.equal(runRemote(home, ['--label', label]).stdout.trim(), `desktop --label ${label}`);
+    assert.ok(!fs.existsSync(path.join(home, 'pwned')) && !fs.existsSync('pwned'));
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

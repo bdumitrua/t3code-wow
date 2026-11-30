@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Bridge, STATE_DIR, VERSION } from '../src/bridge.js';
 import { CONFIG_DIR, mintToken, readToken, tokenClaims, findT3Cli, t3Command } from '../src/auth.js';
-import { findWowInstalls, addonsDir as addonsDirOf, findWowProcess, flavorOf, FLAVORS } from '../src/wow.js';
+import { findWowInstalls, addonsDir as addonsDirOf, findWowProcess, flavorOf, hasClient, FLAVORS } from '../src/wow.js';
 import { SlotBank, ADDON, CTL_LONG } from '../src/slots.js';
 import { StripCapture, SCREEN_PERMISSION_HELP } from '../src/capture.js';
 import { decodeImage } from '../src/codec.js';
@@ -78,7 +78,10 @@ function copyDir(src, dst) {
 function resolveWowDir(args, cfg) {
   if (args.wow) {
     const dir = path.resolve(String(args.wow));
-    for (const flavor of Object.keys(FLAVORS)) if (fs.existsSync(path.join(dir, flavor))) return path.join(dir, flavor);
+    // A flavor with its client first, so a folder a removed game left behind isn't picked.
+    const flavors = Object.keys(FLAVORS).map((f) => path.join(dir, f));
+    const pick = flavors.find(hasClient) || flavors.find((d) => fs.existsSync(d));
+    if (pick) return pick;
     return dir;
   }
   if (cfg.wowDir && fs.existsSync(cfg.wowDir)) return cfg.wowDir;
@@ -411,7 +414,8 @@ function cmdStatus(args) {
 }
 
 async function cmdProbe() {
-  const proc = await findWowProcess();
+  // The client the bridge reads, when both flavors are running.
+  const proc = await findWowProcess(flavorOf(readConfig().wowDir));
   const cap = new StripCapture({});
   console.log(`backend: ${cap.resolveBackend()}; WoW pid: ${proc?.pid ?? 'not running'}`);
   const res = await cap.grab(proc?.pid);

@@ -143,6 +143,17 @@ test('a fractional spacing found once reads the next frame from the hint', () =>
   assert.deepEqual(third.geo, next.geo);
 });
 
+test('a frame read at a refined spacing reports its own header and payload', () => {
+  // Long frames, where the first spacing tried misreads the header but the refined one reads the frame.
+  const payload = Array.from({ length: 25 }, (_, i) => crypto.createHash('sha256').update(String(i)).digest('hex')).join('');
+  for (const [pitch, inset, seq] of [[3.8, 11.6, 112], [2.9, 9.5, 60], [2.333, 7.399, 28]]) {
+    const out = decodeImage(scaledStrip(encodeFrame(seq, payload), { pitch, inset, height: 192 }));
+    assert.ok(out && !out.error, `${pitch}: ${out?.error}`);
+    assert.equal(out.seq, seq, `${pitch}`);
+    assert.equal(out.payload.toString('utf8'), payload, `${pitch}`);
+  }
+});
+
 test('a damaged strip at a fractional spacing says why instead of reading as no strip', () => {
   const cells = encodeFrame(3, 'y'.repeat(200));
   cells[cells.length - 10] ^= 0b111;

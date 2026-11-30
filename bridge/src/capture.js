@@ -145,7 +145,8 @@ function run(argv) {
 export function pickMacWindow(info, pid) {
   const normal = info.windows.filter((w) => w.layer === 0 && w.bounds.Width > 100 && w.bounds.Height > 100);
   const mine = normal.filter((w) => w.pid === pid);
-  const pool = mine.length ? mine : normal;
+  // With the client's pid known, only its windows: another flavor's client may be running too.
+  const pool = pid ? mine : normal;
   const area = (w) => w.bounds.Width * w.bounds.Height;
   const win = pool.sort((a, b) => Number(b.onscreen) - Number(a.onscreen) || area(b) - area(a))[0];
   if (!win) return { found: false };

@@ -137,6 +137,12 @@ function battlenetWowDirs(root) {
 
 const CLIENT_FILES = ['Wow.exe', 'Wow-ARM64.exe', 'WowClassic.exe', 'WowClassic-ARM64.exe', 'World of Warcraft.app', 'World of Warcraft Classic.app', 'Interface'];
 
+// Whether a flavor folder holds a client (or at least the game's Interface folder),
+// as opposed to one a removed game left behind.
+export function hasClient(dir) {
+  return CLIENT_FILES.some((f) => fs.existsSync(path.join(dir, f)));
+}
+
 // Sort WoW folders into supported game folders (Forever first, then Classic Era) and
 // WoW installs with none of them.
 function classify(wowDirs, gameDirs, wowOnly) {
@@ -146,7 +152,7 @@ function classify(wowDirs, gameDirs, wowOnly) {
     let any = false;
     for (const flavor of Object.keys(FLAVORS)) {
       const dir = path.join(wow, flavor);
-      if (!CLIENT_FILES.some((f) => fs.existsSync(path.join(dir, f)))) continue;
+      if (!hasClient(dir)) continue;
       any = true;
       if (!gameDirs.includes(dir) && !found.includes(dir)) found.push(dir);
     }
